@@ -4,7 +4,6 @@ import { SupabaseNotConfigured, supabaseConfigured } from "@/components/Supabase
 import { formatINR, resolveStorageUrl } from "@/lib/status";
 import type { Database, ProductStyle } from "@/types/database";
 
-export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Shop — Vegh Studio",
 };

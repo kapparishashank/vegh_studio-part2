@@ -6,8 +6,6 @@ import { formatINR, resolveStorageUrl } from "@/lib/status";
 import { ProductGallery } from "@/components/ProductGallery";
 import type { Database } from "@/types/database";
 
-export const dynamic = "force-dynamic";
-
 type ProductRow = Database["public"]["Tables"]["products"]["Row"];
 
 export default async function ProductPage({

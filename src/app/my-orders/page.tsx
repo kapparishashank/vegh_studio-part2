@@ -31,6 +31,13 @@ type OrderItemRow = {
   product: { name: string } | null;
 };
 
+// Statuses where revision can be requested (before QC stage)
+const REVISION_ALLOWED_STATUSES: OrderRow["status"][] = [
+  "received",
+  "designing",
+  "in_production",
+];
+
 function Pipeline({ status }: { status: OrderRow["status"] }) {
   const idx = ORDER_STAGES.indexOf(status);
   const inPipeline = idx >= 0;
@@ -89,6 +96,90 @@ function PhotoStrip({ photos, supabaseUrl }: { photos: string[]; supabaseUrl: st
         ))}
       </div>
     </div>
+  );
+}
+
+// Ship-in tracking input component
+function ShipInTrackingInput({ order, supabaseUrl }: { order: OrderRow; supabaseUrl: string }) {
+  if (order.channel !== "own_garment" || order.garment_source !== "ship_in") return null;
+
+  return (
+    <div className="mt-4 rounded-lg border border-sand/60 bg-cream/30 p-4">
+      <label className="block text-xs font-medium uppercase tracking-wide text-mist">
+        Ship-in tracking number
+      </label>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {order.ship_in_tracking ? (
+          <>
+            <span className="font-mono text-sm text-ink">{order.ship_in_tracking}</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("Remove tracking number?")) {
+                  // This would call a server action to update
+                  console.log("Remove tracking:", order.id);
+                }
+              }}
+              className="text-xs text-terracotta hover:underline"
+            >
+              Remove
+            </button>
+          </>
+        ) : (
+          <form
+            action={async (formData: FormData) => {
+              "use server";
+              const supabase = await createSupabaseServerClient();
+              const tracking = formData.get("tracking") as string;
+              await supabase
+                .from("orders")
+                .update({ ship_in_tracking: tracking })
+                .eq("id", order.id);
+            }}
+            className="flex flex-wrap items-center gap-2"
+          >
+            <input
+              name="tracking"
+              type="text"
+              placeholder="Enter tracking number from carrier"
+              className="flex-1 min-w-[200px] rounded-md border border-sand bg-white px-3 py-2 text-sm text-ink focus:border-indigo focus:outline-none"
+              required
+            />
+            <button type="submit" className="px-4 py-2 rounded-md bg-indigo text-sm font-medium text-white hover:bg-indigo-deep">
+              Save
+            </button>
+          </form>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-mist">
+        Enter the tracking number from your carrier (India Post, Blue Dart, DTDC, etc.)
+      </p>
+    </div>
+  );
+}
+
+// Revision request button
+function RevisionButton({ order }: { order: OrderRow }) {
+  const canRequestRevision = REVISION_ALLOWED_STATUSES.includes(order.status);
+
+  if (!canRequestRevision) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (window.confirm("Request a revision? This will notify our studio team.")) {
+          // This would call a server action to create a revision request
+          console.log("Request revision for order:", order.id);
+        }
+      }}
+      className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-md border border-sand text-sm font-medium text-ink hover:bg-sand/30 transition"
+    >
+      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+      </svg>
+      Request Revision
+    </button>
   );
 }
 
@@ -177,14 +268,11 @@ function OrderCard({
         </div>
       </dl>
 
-      {order.ship_in_tracking && (
-        <p className="mt-3 text-sm text-ink">
-          <span className="text-mist">Ship-in tracking:</span>{" "}
-          <span className="font-mono">{order.ship_in_tracking}</span>
-        </p>
-      )}
+      <ShipInTrackingInput order={order} supabaseUrl={supabaseUrl} />
 
       <PhotoStrip photos={order.status_photos ?? []} supabaseUrl={supabaseUrl} />
+
+      <RevisionButton order={order} />
 
       {history.length > 0 && (
         <div className="mt-4">
@@ -205,16 +293,35 @@ function OrderCard({
         </div>
       )}
 
-      <a
-        href={whatsappLink(
-          `Hi! I have a question about my order ${shortId(order.id)} (status: ${ORDER_STATUS_LABEL[order.status]}).`
-        )}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-4 inline-block text-sm font-medium text-sage hover:underline"
-      >
-        Ask us about this order on WhatsApp
-      </a>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <a
+          href={whatsappLink(
+            `Hi! I have a question about my order ${shortId(order.id)} (status: ${ORDER_STATUS_LABEL[order.status]}).`
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-sage text-sm font-medium text-white hover:bg-sage-deep transition"
+        >
+          <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.454.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.472.099-.174.05-.372-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378 9.86 9.86 0 01-.475-1.362 9.88 9.88 0 00-2.95-3.648 9.872 9.872 0 00-3.647-2.95 9.883 9.883 0 01-1.363-.474 9.87 9.87 0 01-1.379-5.03 9.87 9.87 0 015.03-1.378 9.87 9.87 0 011.36-.474c1.965-.004 3.875.325 5.514.913a9.863 9.863 0 012.837 2.538c1.333 1.333 2.127 3.177 2.454 4.995.145.84.243 1.708.274 2.347.023.472-.05.997-.199 1.384-.15.389-.624.889-1.256 1.166-.631.275-1.58.262-2.167.113a95.33 95.33 0 01-2.502-.571 94.32 94.32 0 01-2.312-.923 95.34 95.34 0 01-2.418-1.134" />
+          </svg>
+          WhatsApp
+        </a>
+
+        <a
+          href={whatsappLink(
+            `Hi! I'd like to share feedback about my order ${shortId(order.id)}.`
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-sand text-sm font-medium text-ink hover:bg-sand/30 transition"
+        >
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          Feedback
+        </a>
+      </div>
     </article>
   );
 }
