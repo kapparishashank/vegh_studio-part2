@@ -3,7 +3,7 @@ import { createSupabaseMiddlewareClient } from "@/utils/supabase/middleware";
 
 // Pages that require a signed-in customer. Admin-only checks happen
 // server-side in server components/actions, not here.
-const protectedPaths = ["/account", "/orders"];
+const protectedPaths = ["/account", "/my-orders"];
 
 export async function middleware(request: NextRequest) {
   const response = NextResponse.next();
