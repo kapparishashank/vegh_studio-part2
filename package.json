@@ -9,9 +9,11 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
     "next": "16.5.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "supabase-js": "^0.0.1-security"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
